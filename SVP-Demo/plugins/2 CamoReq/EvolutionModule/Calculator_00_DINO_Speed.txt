@@ -1,0 +1,218 @@
+PopLocal = getDirectory("plugins") + "2 CamoReq/PopLocation.txt";
+PopLocation = File.openAsString(PopLocal);
+PopLocation=split(PopLocation, "\n");
+PopLocation = PopLocation[0];
+PopLocation = PopLocation;
+
+setBatchMode(true);
+
+CheckDirectory = PopLocation;
+
+GeneratArray = newArray();
+
+GeneratList  =  getFileList(CheckDirectory);
+
+	setBatchMode(false);
+run("ROI Manager...");
+	setBatchMode(true);
+
+
+
+
+
+
+for(i=0; i<GeneratList.length; i++) { // list all .txt files
+
+	if(endsWith(GeneratList[i], "_ranks.txt")==1)
+
+		GeneratArray = Array.concat(GeneratArray, GeneratList[i]);
+}
+
+
+SceneDirectory = CheckDirectory+"Scenes/";
+SceneFolder = getFileList(SceneDirectory);
+SceneList = newArray();
+
+for(j=0;j<SceneFolder.length;j++){
+if(endsWith(SceneFolder[j],"scene.tif")) SceneList = Array.concat(SceneList,SceneFolder[j]);
+}
+
+
+
+
+
+close("*");
+
+nComp = 2;
+
+
+while(roiManager("count")>0){
+roiManager("select",0);
+roiManager("Delete");
+}
+
+ArrayLeng = lengthOf(GeneratArray);
+
+csv = ".txt";
+tif = ".tif";
+txt = ".txt";
+png = ".png";
+
+GenNumber = ArrayLeng;
+GenNum = CheckDirectory + "gen_" + GenNumber + "_genes" + txt;
+GenName = "gen_" + GenNumber  + "_genes" +  txt;
+SurvGenNum = CheckDirectory + "gen_" + GenNumber +"_ranks" + txt;
+
+
+GenStr = File.openAsString(GenNum);
+GenArr = split(GenStr, "\n");
+GenRand = newArray(GenArr.length);
+
+
+
+patDIR =CheckDirectory+"GenPat_"+GenNumber+"/";
+
+
+
+GenRand[0] = "ID"+"\t"+"Fitness"+"\t"+"Background";
+
+
+randIndex = Array.getSequence(GenArr.length-1);
+randArr =newArray(GenArr.length-1);
+
+for(i=0;i<randIndex.length;i++){
+randArr[i] = random();
+}
+
+Array.sort(randArr,randIndex);
+
+
+Array.show(randIndex);
+
+
+gameScreen= getDirectory("plugins")+"DinoEvo_Project/Game_Screen.png";
+
+
+
+
+for(j=1;j<GenRand.length;j++){
+
+	SCENE = SceneList[floor((SceneList.length-0.00001)*random())];
+	open(SceneDirectory + SCENE);
+	rename("Scene"); 
+	run("To ROI Manager");
+
+	
+	IDArray=newArray(nComp);
+
+	xR=random();
+	yR=random();
+
+	idx = randIndex[j-1]+1;
+
+	
+	t = split(GenArr[idx], "\t");
+	open(patDIR+t[0]+".tif");
+
+	IDArray[i]=t[0];
+
+	rename("Pattern"); 
+	run("DinoEvo Combine Scene & Pattern");
+
+	roiManager("Select", 0);
+	run("Fit Circle");
+	run("Scale... ", "x=20 y=12 centered");
+	Roi.getBounds(xc,yc,wc,hc);
+	Roi.move(xc-wc/4+xR*wc/2,yc-hc/10+yR*hc/5);
+	run("Crop");
+	if(random<0.5)run("Flip Horizontally");
+	
+	
+	close("Pattern");
+	close("Scene");
+
+	run("Select None");
+
+	w=getWidth();
+	h=getHeight();
+		rename("Scene_"+j);
+
+
+}
+
+
+
+
+
+
+open(gameScreen);
+run("Size...", "width=1000 height=565 depth=1 constrain average interpolation=Bilinear");
+run("Canvas Size...", "width=w height=h position=Center zero");
+run("Duplicate...", " ");
+run("Set...", "value=0");
+
+
+run("Images to Stack", "use");
+setSlice(nSlices-1);
+	setBatchMode("show");
+	run("Maximize");
+	
+	
+		run("Select None");
+	setTool("point");
+
+setSlice(nSlices-1);
+	while(selectionType==-1){
+	setSlice(nSlices-1);
+	wait(10);
+	}
+	run("Select None");
+
+
+for(j=1;j<GenRand.length;j++){
+
+setSlice(nSlices-1);
+	while(selectionType==-1){
+	setSlice(nSlices);
+	wait(10);
+	}
+	run("Select None");
+
+
+	startTimeTest = getTime();
+
+	
+	while(selectionType==-1){
+	setSlice(j);
+	wait(10);
+	}
+
+	Time= getTime()- startTimeTest;
+	
+	run("Select None");
+	wait(10);
+
+	fitnessArray=newArray(nComp);
+
+	idx = randIndex[j-1]+1;
+
+	t = split(GenArr[idx], "\t");
+
+
+
+
+	GenRand[j] = t[0]+"\t"+Time+"\t"+SCENE;
+	
+	
+
+}
+
+
+
+
+
+dataFile = File.open(SurvGenNum);
+for(i=0;i<GenRand.length;i++){
+	print(dataFile, GenRand[i]);
+}		
+File.close(dataFile);
